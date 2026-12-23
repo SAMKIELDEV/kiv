@@ -2,9 +2,7 @@
 
 import { useEffect } from "react";
 import { AuthProvider as BaseAuthProvider, useAuthContext } from "@samkiel/authsdk/react";
-
-const ACCOUNTS_URL =
-  process.env.NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL || "https://accounts.samkiel.tech";
+import { accountsLoginUrl, appReturnUrl } from "@/lib/config/urls";
 
 function AuthLogoutRedirect() {
   const { auth } = useAuthContext();
@@ -12,10 +10,13 @@ function AuthLogoutRedirect() {
     const unsubscribe = auth.onAuthLogout(() => {
       if (typeof window === "undefined") return;
       // Skip the redirect on public pages — there's nothing to protect.
-      const path = window.location.pathname;
-      if (!path.startsWith("/app")) return;
-      const redirect = encodeURIComponent(`${window.location.origin}${path}`);
-      window.location.replace(`${ACCOUNTS_URL}/login?redirect=${redirect}&error=session_expired`);
+      const { origin, pathname, search } = window.location;
+      if (!pathname.startsWith("/app")) return;
+      // Any check-in draft is already saved on this device, so leaving the
+      // page here loses nothing; the user comes back to the same page.
+      window.location.replace(
+        accountsLoginUrl(appReturnUrl(origin, `${pathname}${search}`), "session_expired"),
+      );
     });
     return unsubscribe;
   }, [auth]);

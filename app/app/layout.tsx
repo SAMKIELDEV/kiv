@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/app/components/AppNav";
 import { getServerUser } from "@/lib/auth";
-
-const ACCOUNTS_URL =
-  process.env.NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL || "https://accounts.samkiel.tech";
-const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+import { accountsLoginUrl, appReturnUrl } from "@/lib/config/urls";
+import { originFromHeaders } from "@/lib/config/request-origin";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getServerUser();
 
   if (!user) {
-    const redirectUrl = `${ACCOUNTS_URL}/login?redirect=${encodeURIComponent(`${APP_URL}/app`)}`;
-    redirect(redirectUrl);
+    // The middleware normally redirects first and keeps the exact page; this
+    // fallback only knows the app root.
+    const origin = originFromHeaders(await headers());
+    redirect(accountsLoginUrl(appReturnUrl(origin, "/app")));
   }
 
   return (

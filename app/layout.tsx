@@ -7,6 +7,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
+import { DEFAULT_AUTH_URL, resolveServiceOrigin } from "@/lib/config/urls";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -22,7 +23,7 @@ const syne = Syne({
   weight: ["400", "500", "600", "700", "800"],
 });
 
-const AUTH_URL = process.env.NEXT_PUBLIC_AUTH_URL || "https://id.samkiel.tech";
+const AUTH_URL = resolveServiceOrigin(process.env.NEXT_PUBLIC_AUTH_URL, DEFAULT_AUTH_URL);
 
 export const metadata: Metadata = {
   title: "Kiv — Check in with yourself",

@@ -7,14 +7,12 @@ import { NotificationToggle } from "@/components/NotificationToggle";
 import { NotificationTest } from "@/components/NotificationTest";
 import { ReminderSettings } from "@/components/ReminderSettings";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ACCOUNTS_URL } from "@/lib/config/urls";
 
 interface UserInfo {
   name: string;
   email: string;
 }
-
-const ACCOUNTS_URL =
-  process.env.NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL || "https://accounts.samkiel.tech";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<UserInfo | null>(null);

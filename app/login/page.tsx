@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { AppNav } from "@/app/components/AppNav";
-
-const ACCOUNTS_URL =
-  process.env.NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL || "https://accounts.samkiel.tech";
+import { accountsLoginUrl, accountsRegisterUrl, appReturnUrl } from "@/lib/config/urls";
+import { useAppOrigin } from "@/lib/hooks/use-app-origin";
 
 const images = [
   "/assets/hero.png",
@@ -53,12 +52,13 @@ function LoginContent() {
     return () => clearInterval(id);
   }, []);
 
+  const origin = useAppOrigin();
+  const returnTo = appReturnUrl(origin, "/app");
+  const signInHref = accountsLoginUrl(returnTo);
+  const registerHref = accountsRegisterUrl(returnTo);
+
   function handleLogin() {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const redirectUrl = `${origin}/app`;
-    window.location.href = `${ACCOUNTS_URL}/login?redirect=${encodeURIComponent(
-      redirectUrl
-    )}`;
+    window.location.href = signInHref;
   }
 
   return (
@@ -209,7 +209,7 @@ function LoginContent() {
               >
                 Don&apos;t have an account?{" "}
                 <a
-                  href="https://accounts.samkiel.tech/register"
+                  href={registerHref}
                   style={{
                     color: "var(--accent)",
                     fontWeight: 600,
