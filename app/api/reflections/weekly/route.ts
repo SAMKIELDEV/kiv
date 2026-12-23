@@ -6,19 +6,20 @@ import { requireAuth, isAuthError } from "@/lib/auth";
 import { MOOD_LABELS } from "@/types";
 import { eq, gte, and, asc } from "drizzle-orm";
 
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
-
 export async function GET(request: NextRequest) {
   const auth = await requireAuth(request);
   if (isAuthError(auth)) return auth;
 
-  if (!process.env.GROQ_API_KEY) {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
     return NextResponse.json({ error: "AI is not configured" }, { status: 501 });
   }
 
   try {
+    // Created per request: the SDK throws at construction without a key, which
+    // used to break `next build` when GROQ_API_KEY was not set.
+    const groq = new Groq({ apiKey });
+
     // Get entries from last 7 days
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
