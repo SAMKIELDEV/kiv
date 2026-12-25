@@ -1,96 +1,147 @@
+/**
+ * One-off: copy Kiv's MongoDB data into Postgres before the first Postgres
+ * deploy. Read docs/migrations/mongo-to-postgres.md before running it.
+ *
+ * Dry run (the default; reads both databases, writes nothing):
+ *   pnpm migrate:mongo
+ *
+ * Apply (writes to Postgres):
+ *   CONFIRM_DATABASE_HOST=<host of DATABASE_URL> pnpm migrate:mongo --apply
+ *
+ * Applying refuses to run when rows already exist in Postgres for the same
+ * keys (a collision), unless --skip-conflicts is passed, in which case the
+ * Postgres rows are kept and the Mongo copies are skipped. Output holds counts
+ * and opaque user IDs only: no notes, prompts or email addresses.
+ */
 import { MongoClient } from "mongodb";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
-import { users, entries, subscriptions } from "../lib/db/schema";
-import dotenv from "dotenv";
+import { entries, subscriptions, users } from "../lib/db/schema";
+import {
+  buildPlan,
+  formatPlan,
+  hasConflicts,
+  type ExistingKeys,
+  type MongoEntryDoc,
+  type MongoSubscriptionDoc,
+  type MongoUserDoc,
+} from "./migrate/plan";
 
-dotenv.config();
+const args = new Set(process.argv.slice(2));
+const APPLY = args.has("--apply");
+const SKIP_CONFLICTS = args.has("--skip-conflicts");
+const BATCH_SIZE = 200;
 
-const MONGODB_URI = process.env.MONGODB_URI;
-const DATABASE_URL = process.env.DATABASE_URL;
-
-if (!MONGODB_URI) {
-  console.error("❌ MONGODB_URI is required");
+function fail(message: string): never {
+  console.error(message);
   process.exit(1);
 }
 
-if (!DATABASE_URL) {
-  console.error("❌ DATABASE_URL is required");
-  process.exit(1);
+function chunks<T>(rows: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+  return out;
 }
 
-const sql = neon(DATABASE_URL);
-const db = drizzle(sql);
+async function main() {
+  const mongoUri = process.env.MONGODB_URI;
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!mongoUri) fail("MONGODB_URI is required.");
+  if (!databaseUrl) fail("DATABASE_URL is required.");
 
-async function migrate() {
-  console.log("🚀 Starting Kiv MongoDB to PostgreSQL data migration...");
-  const mongoClient = new MongoClient(MONGODB_URI);
-  await mongoClient.connect();
-  const mongoDb = mongoClient.db();
+  const pgHost = new URL(databaseUrl).hostname;
+  console.log(`Mode: ${APPLY ? "APPLY (writes to Postgres)" : "dry run (writes nothing)"}`);
+  console.log(`Postgres host: ${pgHost}`);
+  if (APPLY && process.env.CONFIRM_DATABASE_HOST !== pgHost) {
+    fail(`Refusing to write. Set CONFIRM_DATABASE_HOST=${pgHost} to confirm this is the target database.`);
+  }
+
+  const db = drizzle(neon(databaseUrl));
+  const mongo = new MongoClient(mongoUri);
+  await mongo.connect();
 
   try {
-    // 1. Migrate Users
-    const mongoUsers = await mongoDb.collection("users").find({}).toArray();
-    console.log(`📦 Found ${mongoUsers.length} users to migrate.`);
-    for (const u of mongoUsers) {
-      await db
-        .insert(users)
-        .values({
-          userId: u.userId,
-          name: u.name,
-          email: u.email,
-          reminderTime: u.reminderTime || null,
-          reminderTimezone: u.reminderTimezone || null,
-          reminderChannels: u.reminderChannels || null,
-          lastNotifiedDate: u.lastNotifiedDate || null,
-          createdAt: u.createdAt ? new Date(u.createdAt) : new Date(),
-        })
-        .onConflictDoNothing();
-    }
-    console.log("✅ Users migrated successfully.");
+    const mdb = mongo.db();
+    // Collection names are mongoose's plurals of the old User, Entry and
+    // Subscription models.
+    const [mongoUsers, mongoEntries, mongoSubs] = await Promise.all([
+      mdb.collection<MongoUserDoc>("users").find({}).toArray(),
+      mdb.collection<MongoEntryDoc>("entries").find({}).toArray(),
+      mdb.collection<MongoSubscriptionDoc>("subscriptions").find({}).toArray(),
+    ]);
 
-    // 2. Migrate Entries
-    const mongoEntries = await mongoDb.collection("entries").find({}).toArray();
-    console.log(`📦 Found ${mongoEntries.length} entries to migrate.`);
-    for (const e of mongoEntries) {
-      await db
-        .insert(entries)
-        .values({
-          userId: e.userId,
-          date: e.date,
-          mood: e.mood,
-          prompt: e.prompt || "",
-          promptResponse: e.promptResponse || "",
-          note: e.note || null,
-          factors: e.factors || [],
-          createdAt: e.createdAt ? new Date(e.createdAt) : new Date(),
-        })
-        .onConflictDoNothing();
-    }
-    console.log("✅ Entries migrated successfully.");
+    const countPostgres = async () => {
+      const [u, e, s] = await Promise.all([
+        db.select({ userId: users.userId }).from(users),
+        db.select({ userId: entries.userId, date: entries.date }).from(entries),
+        db.select({ userId: subscriptions.userId }).from(subscriptions),
+      ]);
+      return { u, e, s };
+    };
 
-    // 3. Migrate Subscriptions
-    const mongoSubs = await mongoDb.collection("subscriptions").find({}).toArray();
-    console.log(`📦 Found ${mongoSubs.length} push subscriptions to migrate.`);
-    for (const s of mongoSubs) {
-      await db
-        .insert(subscriptions)
-        .values({
-          userId: s.userId,
-          subscription: s.subscription,
-          createdAt: s.createdAt ? new Date(s.createdAt) : new Date(),
-        })
-        .onConflictDoNothing();
-    }
-    console.log("✅ Subscriptions migrated successfully.");
+    const before = await countPostgres();
+    const existing: ExistingKeys = {
+      userIds: new Set(before.u.map((r) => r.userId)),
+      entryKeys: new Set(before.e.map((r) => `${r.userId}|${r.date}`)),
+      subscriptionUserIds: new Set(before.s.map((r) => r.userId)),
+    };
 
-    console.log("\n🎉 Data migration complete!");
-  } catch (error) {
-    console.error("❌ Migration failed:", error);
+    console.log(
+      `Mongo: ${mongoUsers.length} users, ${mongoEntries.length} entries, ${mongoSubs.length} subscriptions`,
+    );
+    console.log(
+      `Postgres now: ${before.u.length} users, ${before.e.length} entries, ${before.s.length} subscriptions`,
+    );
+
+    const plan = buildPlan({ users: mongoUsers, entries: mongoEntries, subscriptions: mongoSubs }, existing);
+    console.log("\nPlan\n----");
+    console.log(formatPlan(plan));
+
+    if (!APPLY) {
+      console.log("\nDry run complete. Nothing was written.");
+      if (hasConflicts(plan)) console.log("Collisions were found; see the plan above before applying.");
+      return;
+    }
+
+    if (hasConflicts(plan) && !SKIP_CONFLICTS) {
+      fail(
+        "\nCollisions found: some rows already exist in Postgres. Resolve them first, or re-run with " +
+          "--skip-conflicts to keep the Postgres rows and skip the Mongo copies.",
+      );
+    }
+
+    // onConflictDoNothing also covers rows written between planning and now.
+    for (const batch of chunks(plan.users.insert, BATCH_SIZE)) {
+      await db.insert(users).values(batch).onConflictDoNothing();
+    }
+    for (const batch of chunks(plan.entries.insert, BATCH_SIZE)) {
+      await db.insert(entries).values(batch).onConflictDoNothing();
+    }
+    for (const batch of chunks(plan.subscriptions.insert, BATCH_SIZE)) {
+      await db.insert(subscriptions).values(batch).onConflictDoNothing();
+    }
+
+    const after = await countPostgres();
+    const expected = {
+      u: before.u.length + plan.users.insert.length,
+      e: before.e.length + plan.entries.insert.length,
+      s: before.s.length + plan.subscriptions.insert.length,
+    };
+    console.log(
+      `\nPostgres after: ${after.u.length} users, ${after.e.length} entries, ${after.s.length} subscriptions`,
+    );
+    if (after.u.length !== expected.u || after.e.length !== expected.e || after.s.length !== expected.s) {
+      fail(
+        `Counts differ from the plan (expected ${expected.u} users, ${expected.e} entries, ` +
+          `${expected.s} subscriptions). Something wrote to Postgres during the run; investigate before deploying.`,
+      );
+    }
+    console.log("Migration applied and verified.");
   } finally {
-    await mongoClient.close();
-    process.exit(0);
+    await mongo.close();
   }
 }
 
-migrate();
+main().catch((err) => {
+  fail(`Migration failed: ${err instanceof Error ? err.message : String(err)}`);
+});
