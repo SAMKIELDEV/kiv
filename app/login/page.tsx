@@ -5,14 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { AppNav } from "@/app/components/AppNav";
-
-const ACCOUNTS_URL =
-  process.env.NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL || "https://accounts.samkiel.tech";
+import { accountsLoginUrl, accountsRegisterUrl, appReturnUrl } from "@/lib/config/urls";
+import { useAppOrigin } from "@/lib/hooks/use-app-origin";
 
 const images = [
   "/assets/hero.png",
   "/assets/hero2.png",
-  "/assets/hero3.png",
   "/assets/hero4.png",
   "/assets/hero5.png",
   "/assets/hero6.png",
@@ -53,13 +51,10 @@ function LoginContent() {
     return () => clearInterval(id);
   }, []);
 
-  function handleLogin() {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const redirectUrl = `${origin}/app`;
-    window.location.href = `${ACCOUNTS_URL}/login?redirect=${encodeURIComponent(
-      redirectUrl
-    )}`;
-  }
+  const origin = useAppOrigin();
+  const returnTo = appReturnUrl(origin, "/app");
+  const signInHref = accountsLoginUrl(returnTo);
+  const registerHref = accountsRegisterUrl(returnTo);
 
   return (
     <div
@@ -174,14 +169,19 @@ function LoginContent() {
                 Check in with yourself
               </p>
 
+              <h1 style={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+                Sign in to Kiv with your SAMKIEL ID
+              </h1>
               <div style={{ height: "48px" }} />
 
-              <button
-                type="button"
-                onClick={handleLogin}
+              <a
+                href={signInHref}
                 onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.88")}
                 onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
                 style={{
+                  display: "block",
+                  textAlign: "center",
+                  textDecoration: "none",
                   width: "100%",
                   backgroundColor: "var(--accent)",
                   color: "var(--accent-foreground)",
@@ -196,7 +196,7 @@ function LoginContent() {
                 }}
               >
                 Continue with SAMKIEL ID →
-              </button>
+              </a>
 
               <p
                 style={{
@@ -209,7 +209,7 @@ function LoginContent() {
               >
                 Don&apos;t have an account?{" "}
                 <a
-                  href="https://accounts.samkiel.tech/register"
+                  href={registerHref}
                   style={{
                     color: "var(--accent)",
                     fontWeight: 600,
@@ -236,7 +236,7 @@ function LoginContent() {
               flexWrap: "wrap",
             }}
           >
-            <span>© {new Date().getFullYear()} Kiv</span>
+            <span>© {new Date().getFullYear()} SAMKIEL Technologies Limited, RC 9540139</span>
             <span aria-hidden="true">·</span>
             <Link
               href="/terms"

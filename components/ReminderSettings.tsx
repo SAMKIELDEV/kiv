@@ -68,7 +68,8 @@ export function ReminderSettings() {
   const [saving, setSaving] = useState(false);
   const [time, setTime] = useState<string>(DEFAULT_TIME);
   const [timezone, setTimezone] = useState<string>("");
-  const [emailOn, setEmailOn] = useState(true);
+  const [emailOn, setEmailOn] = useState(false);
+  const [weeklyOn, setWeeklyOn] = useState(false);
 
   useEffect(() => {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -84,7 +85,7 @@ export function ReminderSettings() {
           body: JSON.stringify({
             reminderTime: timeValue,
             reminderTimezone: tz,
-            reminderChannels: { email: true },
+            reminderChannels: {}, // save time/timezone only; email stays off until the user opts in
           }),
         });
       } catch {
@@ -101,6 +102,9 @@ export function ReminderSettings() {
         const data = (await res.json()) as UserReminders;
         if (data.reminderTime) setTime(data.reminderTime);
         const explicitEmail = data.reminderChannels?.email;
+        if (typeof data.reminderChannels?.weekly === "boolean") {
+          setWeeklyOn(data.reminderChannels.weekly);
+        }
         if (typeof explicitEmail === "boolean") {
           setEmailOn(explicitEmail);
         } else {
@@ -122,7 +126,7 @@ export function ReminderSettings() {
     fetchReminders();
   }, [fetchReminders]);
 
-  async function save(next: { time: string; email: boolean }) {
+  async function save(next: { time: string; email: boolean; weekly: boolean }) {
     if (!timezone) return;
     setSaving(true);
     try {
@@ -132,7 +136,7 @@ export function ReminderSettings() {
         body: JSON.stringify({
           reminderTime: next.time,
           reminderTimezone: timezone,
-          reminderChannels: { email: next.email },
+          reminderChannels: { email: next.email, weekly: next.weekly },
         }),
       });
       if (!res.ok) throw new Error("Save failed");
@@ -147,13 +151,19 @@ export function ReminderSettings() {
   function handleTimeChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const v = e.target.value;
     setTime(v);
-    save({ time: v, email: emailOn });
+    save({ time: v, email: emailOn, weekly: weeklyOn });
   }
 
   function handleEmailToggle() {
     const v = !emailOn;
     setEmailOn(v);
-    save({ time, email: v });
+    save({ time, email: v, weekly: weeklyOn });
+  }
+
+  function handleWeeklyToggle() {
+    const v = !weeklyOn;
+    setWeeklyOn(v);
+    save({ time, email: emailOn, weekly: v });
   }
 
   if (loading) {
@@ -227,7 +237,8 @@ export function ReminderSettings() {
           type="button"
           onClick={handleEmailToggle}
           disabled={saving}
-          aria-label={`Email reminder: ${emailOn ? "on" : "off"}`}
+          aria-label="Email reminder"
+          aria-pressed={emailOn}
           style={{
             position: "relative",
             width: "40px",
@@ -249,6 +260,43 @@ export function ReminderSettings() {
               height: "18px",
               borderRadius: "50%",
               backgroundColor: emailOn ? "#0F0E0D" : "var(--text-secondary)",
+              transition: "left 0.15s ease",
+            }}
+          />
+        </button>
+      </div>
+      <div style={rowStyle}>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <span style={valueStyle}>Weekly summary email</span>
+          <span style={subLabelStyle}>A Sunday summary of your week. Off unless you turn it on.</span>
+        </div>
+        <button
+          type="button"
+          onClick={handleWeeklyToggle}
+          disabled={saving}
+          aria-label="Weekly summary email"
+          aria-pressed={weeklyOn}
+          style={{
+            position: "relative",
+            width: "40px",
+            height: "24px",
+            borderRadius: "999px",
+            border: "1px solid var(--border)",
+            backgroundColor: weeklyOn ? "var(--accent)" : "var(--surface)",
+            cursor: saving ? "not-allowed" : "pointer",
+            padding: 0,
+            transition: "background-color 0.15s ease",
+          }}
+        >
+          <span
+            style={{
+              position: "absolute",
+              top: "2px",
+              left: weeklyOn ? "18px" : "2px",
+              width: "18px",
+              height: "18px",
+              borderRadius: "50%",
+              backgroundColor: weeklyOn ? "#0F0E0D" : "var(--text-secondary)",
               transition: "left 0.15s ease",
             }}
           />

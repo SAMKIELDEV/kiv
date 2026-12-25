@@ -11,7 +11,7 @@ import {
 } from "@/lib/notifications/email";
 import { computeStreak } from "@/lib/utils/streak";
 import { MOOD_EMOJIS, type MoodValue } from "@/types";
-import { eq, inArray, desc } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_LABELS = [
@@ -61,11 +61,6 @@ function getPastWeekRange(now: Date): { monday: Date; sunday: Date; days: string
   return { monday, sunday, days };
 }
 
-function pickRandomFeatured(texts: string[]): string | null {
-  if (texts.length === 0) return null;
-  return texts[Math.floor(Math.random() * texts.length)];
-}
-
 export async function POST(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
@@ -89,7 +84,8 @@ export async function POST(request: NextRequest) {
     let skipped = 0;
 
     for (const user of allUsers) {
-      if (!user.email) {
+      // Opt-in only (kiv-f-10): no weekly email unless the user turned it on.
+      if (!user.email || user.reminderChannels?.weekly !== true) {
         skipped += 1;
         continue;
       }
@@ -126,19 +122,8 @@ export async function POST(request: NextRequest) {
       const bestDayDate = new Date(`${bestEntry.date}T00:00:00Z`);
       const bestDayLabel = `${DAY_LABELS[bestDayDate.getUTCDay()]} · ${MONTH_LABELS[bestDayDate.getUTCMonth()]} ${bestDayDate.getUTCDate()}`;
 
-      const candidates: string[] = [];
-      for (const e of filteredWeekEntries) {
-        if (typeof e.note === "string" && e.note.trim().length > 0) {
-          candidates.push(e.note.trim());
-        }
-        if (
-          typeof e.promptResponse === "string" &&
-          e.promptResponse.trim().length > 0
-        ) {
-          candidates.push(e.promptResponse.trim());
-        }
-      }
-      const featuredText = pickRandomFeatured(candidates);
+      // Journal text is never quoted in email by default (kiv-f-10).
+      const featuredText = null;
 
       const streak = computeStreak(userEntries.map((e) => e.date));
 

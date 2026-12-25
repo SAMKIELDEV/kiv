@@ -4,8 +4,6 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Bell, BellOff, Loader2 } from "lucide-react";
 
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-
 export function NotificationToggle() {
   const [isSupported, setIsSupported] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);

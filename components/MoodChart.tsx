@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { TrendingUp } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
+import type { Entry } from "@/types";
 
 interface MoodPoint {
   date: string;
@@ -18,14 +19,14 @@ export function MoodChart() {
       try {
         const res = await fetch("/api/entries?limit=7");
         if (res.ok) {
-          const entries = await res.json();
+          const entries = (await res.json()) as Entry[];
           // Sort by date ascending and map to {date, mood}
           const points = entries
-            .map((e: any) => ({
+            .map((e: Entry) => ({
               date: e.date,
               mood: Number(e.mood),
             }))
-            .sort((a: any, b: any) => a.date.localeCompare(b.date));
+            .sort((a: MoodPoint, b: MoodPoint) => a.date.localeCompare(b.date));
           setData(points);
         }
       } catch {

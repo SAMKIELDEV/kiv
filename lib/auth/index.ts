@@ -71,7 +71,7 @@ export async function requireAuth(
  * Check if a requireAuth result is an error response.
  */
 export function isAuthError(
-  result: any
+  result: unknown
 ): result is NextResponse {
   return result instanceof NextResponse;
 }

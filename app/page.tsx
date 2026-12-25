@@ -2,24 +2,14 @@
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { useState, useEffect } from "react";
-import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 export default function Home() {
-  const { theme, setTheme } = useTheme();
-
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const images = [
     "/assets/hero.png",
     "/assets/hero2.png",
-    "/assets/hero3.png",
     "/assets/hero4.png",
     "/assets/hero5.png",
     "/assets/hero6.png",
@@ -269,12 +259,12 @@ export default function Home() {
                 <span className="kiv-headline-accent">yourself</span>
               </h1>
               <p className="kiv-subheading">
-                A simple, private space to log how you're doing each day.
+                A simple, private space to log how you&apos;re doing each day.
               </p>
               <Link href="/login" className="kiv-cta">
                 Get started →
               </Link>
-              <p className="kiv-fine-print">Start Free · No credit card</p>
+              <p className="kiv-fine-print">Free while in beta</p>
             </div>
             <div 
               className="kiv-hero-image"
@@ -332,10 +322,10 @@ export default function Home() {
         {/* FOOTER BOTTOM */}
         <div className="kiv-footer-bottom">
           <span className="kiv-footer-copy">
-            © {new Date().getFullYear()} Kiv. All rights reserved.
+            © {new Date().getFullYear()} SAMKIEL Technologies Limited, RC 9540139. Kiv is made by SAMKIEL.
           </span>
           <div className="kiv-footer-bottom-links">
-            <a href="https://samkiel.tech" target="_blank" rel="noopener noreferrer">SAMKIEL TECHNOLOGIES LTD</a>
+            <a href="https://samkiel.tech" target="_blank" rel="noopener noreferrer">SAMKIEL</a>
           </div>
         </div>
       </div>

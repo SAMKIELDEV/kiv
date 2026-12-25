@@ -6,8 +6,10 @@ import { count, gte, lt, sql, inArray } from "drizzle-orm";
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  const secret = process.env.INTERNAL_API_SECRET;
   const authHeader = req.headers.get("Authorization");
-  if (authHeader !== `Bearer ${process.env.INTERNAL_API_SECRET}`) {
+  // Fail closed: with no secret configured, "Bearer undefined" must not pass.
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -17,7 +17,7 @@ export function NotificationTest() {
         const data = await res.json();
         toast.error(data.error || "Failed to send test notification", { icon: null });
       }
-    } catch (error) {
+    } catch {
       toast.error("Something went wrong", { icon: null });
     } finally {
       setLoading(false);

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MOOD_LABELS, type MoodValue } from "@/types";
+import { getTodayDateString, formatDate } from "@/lib/utils";
 import type { Entry } from "@/types";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -12,17 +15,18 @@ export default function HistoryPage() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
   const fetchEntries = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch("/api/entries");
-      if (res.ok) {
-        const data = await res.json();
-        setEntries(data);
-      }
+      if (!res.ok) throw new Error("load failed");
+      setEntries(await res.json());
     } catch {
-      // No console.log
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -110,7 +114,7 @@ export default function HistoryPage() {
     );
   }
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getTodayDateString();
 
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
@@ -248,13 +252,13 @@ export default function HistoryPage() {
             if (entry && isToday) {
               cellStyle.backgroundColor = "var(--accent)";
               cellStyle.border = "2px solid var(--text-primary)";
-              cellStyle.color = "#FFFFFF";
+              cellStyle.color = "var(--accent-foreground)";
               cellStyle.fontWeight = 700;
               cellStyle.cursor = "pointer";
               cellStyle.opacity = hovered ? 0.85 : 1;
             } else if (entry) {
               cellStyle.backgroundColor = "var(--accent)";
-              cellStyle.color = "#FFFFFF";
+              cellStyle.color = "var(--accent-foreground)";
               cellStyle.fontWeight = 700;
               cellStyle.cursor = "pointer";
               cellStyle.opacity = hovered ? 0.85 : 1;
@@ -264,16 +268,23 @@ export default function HistoryPage() {
               cellStyle.fontWeight = 600;
             }
 
+            if (entry) {
+              return (
+                <Link
+                  key={dateStr}
+                  href={`/app/entry/${dateStr}`}
+                  aria-label={`${formatDate(dateStr)}: ${MOOD_LABELS[entry.mood as MoodValue]}${isToday ? " (today)" : ""}`}
+                  aria-current={isToday ? "date" : undefined}
+                  onMouseEnter={() => setHoveredDate(dateStr)}
+                  onMouseLeave={() => setHoveredDate(null)}
+                  style={{ ...cellStyle, textDecoration: "none" }}
+                >
+                  {day}
+                </Link>
+              );
+            }
             return (
-              <div
-                key={dateStr}
-                onClick={() => {
-                  if (entry) window.location.href = `/app/entry/${dateStr}`;
-                }}
-                onMouseEnter={() => entry && setHoveredDate(dateStr)}
-                onMouseLeave={() => setHoveredDate(null)}
-                style={cellStyle}
-              >
+              <div key={dateStr} aria-current={isToday ? "date" : undefined} style={cellStyle}>
                 {day}
               </div>
             );
@@ -281,7 +292,18 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      {entries.length === 0 && (
+      {loadError && (
+        <div role="alert" style={{ textAlign: "center", padding: "48px 0" }}>
+          <p style={{ fontSize: "14px", color: "var(--text-secondary)", marginBottom: "16px" }}>
+            Your journal could not be loaded. It is not empty; the request failed.
+          </p>
+          <button type="button" onClick={fetchEntries} style={{ fontWeight: 600, color: "var(--accent)", background: "none", border: "none", cursor: "pointer", fontSize: "14px" }}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {!loadError && entries.length === 0 && (
         <p
           style={{
             fontFamily: "'Plus Jakarta Sans', sans-serif",

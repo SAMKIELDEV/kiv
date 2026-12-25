@@ -23,7 +23,7 @@ export function Navbar() {
     mq.addEventListener("change", update);
 
     const checkInstallable = () => {
-      setCanInstall(!!(window as any).canInstallPWA);
+      setCanInstall(!!window.canInstallPWA);
     };
     const interval = setInterval(checkInstallable, 1000);
 
@@ -217,7 +217,7 @@ export function Navbar() {
 
             {canInstall && (
               <button
-                onClick={() => (window as any).triggerPWAInstall?.()}
+                onClick={() => window.triggerPWAInstall?.()}
                 style={{
                   display: "flex",
                   alignItems: "center",

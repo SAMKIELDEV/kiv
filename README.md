@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kiv
 
-## Getting Started
+Daily check-in and micro-journaling. Sign-in is via SAMKIEL ID
+(accounts.samkiel.tech); data lives in Postgres (Neon) through Drizzle.
+Kiv is made by SAMKIEL Technologies Limited, RC 9540139.
 
-First, run the development server:
+## Develop
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local   # fill in values; never commit real ones
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Leave `NEXT_PUBLIC_AUTH_URL` and `NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL` unset in
+production: the defaults are https://id.samkiel.tech and
+https://accounts.samkiel.tech. The retired account.samkiel.tech host is
+refused in code (`lib/config/urls.ts`) and falls back to the current hosts,
+with a warning in the build log.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Check
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm test        # vitest: URL guards, request guard, local dates, migration plan
+pnpm typecheck   # app + scripts
+pnpm lint
+pnpm build
+pnpm smoke       # post-deploy: /app redirect + /login links resolve (read-only)
+pnpm smoke https://preview.example.vercel.app
+```
 
-## Learn More
+## Auth SDK version
 
-To learn more about Next.js, take a look at the following resources:
+`@samkiel/authsdk` is pinned at `^1.6.2`, the latest published version this
+branch was verified against. The 1.9.0 release (shared refresh lock,
+AdminClient 401 retry) is **not published yet**; do not bump the dependency
+until it is on npm, then bump to `^1.9.0`, reinstall, and re-run the checks
+above. Deploy order: SAMKIELID, publish authsdk, then Kiv. Until then Kiv
+carries its own 401 retry and draft autosave on the check-in form.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data migration
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+One-off Mongo to Postgres copy: see `docs/migrations/mongo-to-postgres.md`.
+Dry run by default; applying needs `--apply` plus `CONFIRM_DATABASE_HOST`.

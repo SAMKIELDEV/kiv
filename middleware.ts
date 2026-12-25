@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify, type JWTPayload } from "jose";
+import {
+  DEFAULT_AUTH_URL,
+  accountsLoginUrl,
+  appReturnUrl,
+  resolveServiceOrigin,
+} from "@/lib/config/urls";
 
 const JWT_SECRET = process.env.JWT_SECRET;
-const AUTH_URL =
-  process.env.AUTH_URL ||
-  process.env.NEXT_PUBLIC_AUTH_URL ||
-  "https://id.samkiel.tech";
-const ACCOUNTS_URL =
-  process.env.NEXT_PUBLIC_SAMKIEL_ACCOUNTS_URL ||
-  "https://accounts.samkiel.tech";
+const AUTH_URL = resolveServiceOrigin(
+  process.env.AUTH_URL || process.env.NEXT_PUBLIC_AUTH_URL,
+  DEFAULT_AUTH_URL,
+);
 
 const ACCESS_COOKIE = "sk_access_token";
 const REFRESH_COOKIE = "sk_refresh_token";
@@ -161,9 +164,10 @@ export async function middleware(request: NextRequest) {
   // isProtectedRoute
   if (!payload) {
     const appOrigin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-    const loginUrl = `${ACCOUNTS_URL}/login?redirect=${encodeURIComponent(`${appOrigin}/app`)}`;
+    // Come back to the page that was asked for (e.g. /app/settings), not /app.
+    const returnTo = appReturnUrl(appOrigin, `${pathname}${request.nextUrl.search}`);
     console.log(`[MW] ${pathname} → login (no valid session)`);
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.redirect(accountsLoginUrl(returnTo));
   }
 
   // Build the forwarded request headers. When we refreshed, rewrite the

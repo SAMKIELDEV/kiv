@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Sparkles, Loader2, RefreshCw, Eye } from "lucide-react";
+import { Sparkles, RefreshCw, Eye } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -23,7 +23,7 @@ export function WeeklyReflection() {
       } else {
         setError(data.error || "Failed to load reflection");
       }
-    } catch (err) {
+    } catch {
       setError("Something went wrong");
     } finally {
       setLoading(false);

@@ -9,6 +9,8 @@ export interface TokenPayload {
 export interface ReminderChannels {
   push: boolean;
   email: boolean;
+  /** Weekly summary email. Off unless the user turns it on (kiv-f-10). */
+  weekly?: boolean;
 }
 
 export const DEFAULT_REMINDER_TIME = "20:00";
@@ -16,6 +18,7 @@ export const DEFAULT_REMINDER_TZ = "Africa/Lagos";
 export const DEFAULT_REMINDER_CHANNELS: ReminderChannels = {
   push: false,
   email: false,
+  weekly: false,
 };
 
 export interface KivUser {

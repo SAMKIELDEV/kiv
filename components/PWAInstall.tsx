@@ -5,14 +5,14 @@ import { Download, X } from "lucide-react";
 import { toast } from "sonner";
 
 export function PWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
     // Check if already in standalone mode
-    if (window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone) {
+    if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
       setIsStandalone(true);
       return;
     }
@@ -31,11 +31,11 @@ export function PWAInstall() {
     
     setIsIOS(isIOSDevice);
 
-    const handler = (e: any) => {
+    const handler = (e: Event) => {
       // Prevent the mini-infobar from appearing on mobile
       e.preventDefault();
       // Stash the event so it can be triggered later.
-      setDeferredPrompt(e);
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
       
       // Only show if not installed and we haven't dismissed it this session
       const dismissed = sessionStorage.getItem("pwa-install-dismissed");
@@ -86,8 +86,8 @@ export function PWAInstall() {
   // Expose the install function globally for the settings page
   useEffect(() => {
     if (typeof window !== "undefined") {
-      (window as any).triggerPWAInstall = handleInstall;
-      (window as any).canInstallPWA = (!!deferredPrompt || isIOS) && !isStandalone;
+      window.triggerPWAInstall = handleInstall;
+      window.canInstallPWA = (!!deferredPrompt || isIOS) && !isStandalone;
     }
   }, [deferredPrompt, isStandalone, isIOS]);
 

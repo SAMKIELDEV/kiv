@@ -10,6 +10,7 @@ export const users = pgTable("users", {
   reminderChannels: jsonb("reminder_channels").$type<{
     push?: boolean;
     email?: boolean;
+    weekly?: boolean;
   }>(),
   lastNotifiedDate: text("last_notified_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

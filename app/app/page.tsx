@@ -41,7 +41,32 @@ export default function DashboardPage() {
     if (lastCheckin === today) {
       setGuessedCheckedIn(true);
     }
+    // Restore an unsaved draft for today (idle-session expiry must not eat it).
+    try {
+      const draft = JSON.parse(localStorage.getItem("kiv-draft") || "null");
+      if (draft?.date === today) {
+        if (draft.mood) setMood(draft.mood);
+        if (Array.isArray(draft.factors)) setSelectedFactors(draft.factors);
+        if (typeof draft.promptResponse === "string") setPromptResponse(draft.promptResponse);
+        if (typeof draft.note === "string") setNote(draft.note);
+      }
+    } catch {
+      // ignore a corrupt draft
+    }
   }, []);
+
+  useEffect(() => {
+    if (todayEntry) return;
+    try {
+      localStorage.setItem(
+        "kiv-draft",
+        JSON.stringify({ date: today, mood, factors: selectedFactors, promptResponse, note })
+      );
+    } catch {
+      // storage full/blocked: the form still works
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mood, selectedFactors, promptResponse, note, todayEntry]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -91,50 +116,63 @@ export default function DashboardPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!mood) {
-      toast.error("Select a mood to check in");
+    if (!mood || submitting) {
+      if (!mood) toast.error("Select a mood to check in");
       return;
     }
-
     setSubmitting(true);
-
-    const checkInPromise = async () => {
-      const res = await fetch("/api/entries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mood,
-          factors: selectedFactors,
-          prompt: todaysPrompt,
-          promptResponse: promptResponse.trim(),
-          note: note.trim() || null,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to check in");
+    try {
+      const payload = {
+        mood,
+        factors: selectedFactors,
+        prompt: todaysPrompt,
+        promptResponse: promptResponse.trim(),
+        note: note.trim() || null,
+        date: today,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      };
+      const post = () =>
+        fetch("/api/entries", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      let res = await post();
+      // Idle session: the middleware refreshes cookies on page loads, so one
+      // retry after touching /app can succeed without losing the draft.
+      if (res.status === 401) {
+        await fetch("/app", { headers: { Accept: "text/html" } }).catch(() => null);
+        res = await post();
       }
-
-      const entry = await res.json();
-      setTodayEntry(entry);
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.entry) {
+        // Double tap / already saved: treat as saved, not an error.
+        setTodayEntry(data.entry);
+        localStorage.setItem("kiv-last-checkin", today);
+        localStorage.removeItem("kiv-draft");
+        toast.success("Already checked in today");
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(
+          res.status === 401
+            ? "Your session expired. Your draft is saved on this device; sign in again to finish."
+            : data.error || "Could not save your check-in. Try again."
+        );
+      }
+      setTodayEntry(data);
       localStorage.setItem("kiv-last-checkin", today);
-      
+      localStorage.removeItem("kiv-draft");
+      toast.success("Checked in for today");
       fetch("/api/entries/streak")
-        .then((r) => r.json())
-        .then(setStreak)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setStreak(d))
         .catch(() => {});
-        
-      return entry;
-    };
-
-    toast.promise(checkInPromise(), {
-      loading: "Saving your check-in...",
-      success: "Successfully logged! 🌿",
-      error: (err) => err.message || "Failed to check in",
-    });
-
-    setSubmitting(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save your check-in. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (loading) {
@@ -344,6 +382,7 @@ export default function DashboardPage() {
       {todayEntry ? (
         <div style={{ display: "flex", flexDirection: "column" }}>
           <p
+            role="status"
             style={{
               fontFamily: "'Plus Jakarta Sans', sans-serif",
               fontWeight: 600,
@@ -482,6 +521,8 @@ export default function DashboardPage() {
           </p>
 
           <div
+            role="radiogroup"
+            aria-label="How are you feeling today?"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(5, 1fr)",
@@ -496,6 +537,8 @@ export default function DashboardPage() {
                 <button
                   key={m}
                   type="button"
+                  role="radio"
+                  aria-checked={selected}
                   onClick={() => setMood(m)}
                   onMouseEnter={() => setHoveredMood(m)}
                   onMouseLeave={() => setHoveredMood(null)}
@@ -514,17 +557,18 @@ export default function DashboardPage() {
                     borderRadius: "12px",
                     aspectRatio: "1 / 1",
                     display: "flex",
+                    flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
+                    gap: "2px",
                     fontSize: "28px",
                     cursor: "pointer",
                     transition: "all 0.15s ease",
                     padding: 0,
                   }}
                 >
-                  <span role="img" aria-label={MOOD_LABELS[m]}>
-                    {MOOD_EMOJIS[m]}
-                  </span>
+                  <span aria-hidden="true">{MOOD_EMOJIS[m]}</span>
+                  <span style={{ fontSize: "11px", display: "block" }}>{MOOD_LABELS[m]}</span>
                 </button>
               );
             })}
@@ -551,6 +595,7 @@ export default function DashboardPage() {
                   <button
                     key={f}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleFactor(f)}
                     style={{
                       padding: "8px 16px",
@@ -561,7 +606,7 @@ export default function DashboardPage() {
                       cursor: "pointer",
                       transition: "all 0.15s ease",
                       backgroundColor: selected ? "var(--accent)" : "var(--surface)",
-                      color: selected ? "white" : "var(--text-secondary)",
+                      color: selected ? "var(--accent-foreground)" : "var(--text-secondary)",
                       borderColor: selected ? "var(--accent)" : "var(--border)",
                     }}
                     onMouseEnter={(e) => {
@@ -579,19 +624,23 @@ export default function DashboardPage() {
           </div>
 
           <div style={{ marginTop: "32px", display: "flex", flexDirection: "column" }}>
-            <p
+            <label
+              htmlFor="kiv-prompt-response"
               style={{
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 fontStyle: "italic",
                 fontWeight: 400,
-                fontSize: "14px",
-                color: "var(--text-secondary)",
+                fontSize: "20px",
+                lineHeight: 1.4,
+                color: "var(--text-primary)",
                 marginBottom: "8px",
+                display: "block",
               }}
             >
               {todaysPrompt}
-            </p>
+            </label>
             <textarea
+              id="kiv-prompt-response"
               value={promptResponse}
               onChange={(e) => setPromptResponse(e.target.value)}
               onFocus={() => setPromptFocused(true)}
@@ -605,17 +654,20 @@ export default function DashboardPage() {
           </div>
 
           <div style={{ marginTop: "16px", display: "flex", flexDirection: "column" }}>
-            <p
+            <label
+              htmlFor="kiv-note"
               style={{
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 fontSize: "13px",
                 color: "var(--text-secondary)",
                 marginBottom: "8px",
+                display: "block",
               }}
             >
               Anything else?
-            </p>
+            </label>
             <textarea
+              id="kiv-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               onFocus={() => setNoteFocused(true)}
@@ -631,10 +683,12 @@ export default function DashboardPage() {
           <Button
             type="submit"
             disabled={submitting}
-            className="w-full mt-8 bg-accent hover:opacity-90 text-white font-bold h-12 rounded-xl"
+            className="w-full mt-8 bg-accent hover:opacity-90 text-[var(--accent-foreground)] font-bold h-12 rounded-xl"
           >
             {submitting ? (
-              <Loader2 size={16} className="animate-spin" />
+              <>
+                <Loader2 size={16} className="animate-spin" aria-hidden /> Saving…
+              </>
             ) : (
               "Check in →"
             )}
