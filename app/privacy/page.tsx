@@ -4,24 +4,32 @@ import { AppNav } from "@/app/components/AppNav";
 
 const sections = [
   {
-    title: "Our Commitment",
-    body: "At Kiv, we believe your thoughts and feelings should stay between you and your journal. Privacy isn't just a feature — it's our foundation.",
+    title: "Who runs Kiv",
+    body: "Kiv is made by SAMKIEL Technologies Limited (RC 9540139), the data controller for your Kiv data. Questions: hello@samkiel.tech.",
   },
   {
-    title: "Data Collection",
-    body: "We only collect the information necessary to provide the service. This includes your account details (email) and the data you explicitly enter (mood logs, notes). We do not track your location or use intrusive analytics.",
+    title: "What we collect",
+    body: "Your SAMKIEL ID account details (name and email), the check-ins you write (mood, prompt response, note and factors), your reminder settings and timezone, and a push subscription if you enable notifications. We do not collect your location.",
   },
   {
-    title: "No Data Selling",
-    body: "We will never sell, rent, or trade your personal data or your journal entries to third parties. Period.",
+    title: "Where it goes",
+    body: "Sign-in is handled by SAMKIEL ID (accounts.samkiel.tech). Entries are stored in a Postgres database hosted by Neon. The app is hosted on Vercel, which also provides privacy-friendly page analytics. Reminder and weekly emails, only if you turn them on, are sent through Resend and never quote your journal text. The optional weekly AI reflection sends your recent moods and entry text to Groq to generate it; it is labelled as AI-generated in the app.",
+  },
+  {
+    title: "Email is opt-in",
+    body: "Email reminders and the weekly summary are off by default. You can turn each one on or off in Settings, and every email links back there.",
+  },
+  {
+    title: "No data selling",
+    body: "We never sell, rent or trade your personal data or journal entries. The processors above only handle data to run Kiv for you.",
   },
   {
     title: "Security",
-    body: "We use industry-standard encryption to protect your data both in transit and at rest. Your privacy is protected by the same security protocols used by leading financial institutions.",
+    body: "Data is encrypted in transit (HTTPS) and at rest by our hosting and database providers. Journal pages and API responses are never stored in the service worker cache.",
   },
   {
-    title: "Your Rights",
-    body: "You have the right to access, export, or delete your data at any time. Your journal is yours, and you can take it with you whenever you choose.",
+    title: "Your rights",
+    body: "Export everything Kiv holds about you as JSON from Settings at any time. Delete your Kiv data from Settings and it is removed from our database, including push subscriptions. Deleting Kiv data does not delete your SAMKIEL ID account; that is managed at accounts.samkiel.tech.",
   },
 ];
 
@@ -64,7 +72,7 @@ export default function PrivacyPage() {
             marginBottom: "48px",
           }}
         >
-          Last updated: May 2026
+          Last updated: December 2026
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
@@ -114,7 +122,7 @@ export default function PrivacyPage() {
           >
             Terms of Service →
           </a>
-          <span>© {new Date().getFullYear()} Kiv</span>
+          <span>© {new Date().getFullYear()} SAMKIEL Technologies Limited, RC 9540139</span>
         </div>
       </main>
     </div>

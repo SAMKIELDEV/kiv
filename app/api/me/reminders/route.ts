@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { requireAuth, isAuthError } from "@/lib/auth";
+import { checkMutatingRequest } from "@/lib/config/request-guard";
 import { isValidTimezone } from "@/lib/utils/time";
 
 const TIME_REGEX = /^\d{2}:\d{2}$/;
@@ -10,6 +11,7 @@ const TIME_REGEX = /^\d{2}:\d{2}$/;
 interface PartialChannels {
   push?: boolean;
   email?: boolean;
+  weekly?: boolean;
 }
 
 interface PatchBody {
@@ -30,10 +32,16 @@ function parseChannels(value: unknown): PartialChannels | null {
     if (typeof v.email !== "boolean") return null;
     out.email = v.email;
   }
+  if ("weekly" in v) {
+    if (typeof v.weekly !== "boolean") return null;
+    out.weekly = v.weekly;
+  }
   return out;
 }
 
 export async function PATCH(request: NextRequest) {
+  const guard = checkMutatingRequest(request.headers, { requireJson: true });
+  if (guard) return NextResponse.json({ error: guard }, { status: 403 });
   const auth = await requireAuth(request);
   if (isAuthError(auth)) return auth;
 
@@ -86,6 +94,7 @@ export async function PATCH(request: NextRequest) {
     const mergedChannels = existing?.reminderChannels || {};
     if (channels.push !== undefined) mergedChannels.push = channels.push;
     if (channels.email !== undefined) mergedChannels.email = channels.email;
+    if (channels.weekly !== undefined) mergedChannels.weekly = channels.weekly;
 
     await db.insert(users)
       .values({

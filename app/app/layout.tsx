@@ -36,13 +36,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         <div
           style={{
-            padding: "40px 48px", // Defaulting to original desktop padding; we can re-add mobile logic if needed
+            padding: "40px clamp(20px, 5vw, 48px)",
           }}
         >
           <script
             id="user-data"
             type="application/json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(user) }}
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(user).replace(/</g, "\\u003c") }}
           />
           {children}
         </div>

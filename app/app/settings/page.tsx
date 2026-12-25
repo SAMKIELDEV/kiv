@@ -24,7 +24,7 @@ export default function SettingsPage() {
   useEffect(() => {
     // Check if PWA installation is possible
     const checkInstallable = () => {
-      setCanInstall(!!(window as any).canInstallPWA);
+      setCanInstall(!!window.canInstallPWA);
     };
 
     checkInstallable();
@@ -55,6 +55,16 @@ export default function SettingsPage() {
     try {
       const res = await fetch("/api/me", { method: "DELETE" });
       if (res.ok) {
+        try {
+          if ("caches" in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          localStorage.removeItem("kiv-last-checkin");
+          localStorage.removeItem("kiv-draft");
+        } catch {
+          // data is deleted either way
+        }
         toast.success("All your Kiv data has been deleted");
         setTimeout(() => {
           window.location.href = "/";
@@ -207,7 +217,7 @@ export default function SettingsPage() {
               </div>
             </div>
             <button
-              onClick={() => (window as any).triggerPWAInstall?.()}
+              onClick={() => window.triggerPWAInstall?.()}
               style={{
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 fontWeight: 600,
@@ -239,6 +249,40 @@ export default function SettingsPage() {
         </div>
         <div style={{ marginTop: "24px" }}>
           <ReminderSettings />
+        </div>
+      </div>
+
+      {/* DATA SECTION */}
+      <div style={{ marginBottom: "48px" }}>
+        <p style={sectionLabel}>Your data</p>
+        <div style={rowBase}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <span style={valueStyle}>Export my data</span>
+            <span style={{ ...labelStyle, fontSize: "12px", marginTop: "2px" }}>
+              Download your account details and every entry as JSON.
+            </span>
+          </div>
+          <a
+            href="/api/me/export"
+            download="kiv-export.json"
+            style={{
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
+              fontWeight: 600,
+              fontSize: "12px",
+              color: "var(--text-primary)",
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "8px",
+              padding: "8px 16px",
+              textDecoration: "none",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+            }}
+          >
+            <Download size={14} />
+            Export
+          </a>
         </div>
       </div>
 

@@ -55,6 +55,17 @@ export function AppNav({ variant = "app" }: AppNavProps) {
     try {
       await auth.logout();
     } catch {
+      // proceed regardless
+    }
+    try {
+      // Journal pages/API are network-only, but clear any older caches too.
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      localStorage.removeItem("kiv-last-checkin");
+      localStorage.removeItem("kiv-draft");
+    } catch {
       // proceed to redirect regardless
     }
     window.location.href = "/";

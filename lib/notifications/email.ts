@@ -66,6 +66,7 @@ export async function sendReminderEmail(to: string): Promise<void> {
     to,
     subject: "Time to check in — Kiv",
     html: buildReminderHtml(),
+    headers: { "List-Unsubscribe": `<${APP_URL}/app/settings>` },
   });
   if (error) {
     throw new Error(`Resend error: ${error.message}`);
@@ -191,7 +192,7 @@ function buildWeeklySummaryHtml(data: WeeklySummaryData): string {
           </tr>
           <tr>
             <td style="padding:24px 8px 0 8px;border-top:1px solid rgba(240,237,232,0.1);">
-              <p style="margin:0;font-size:12px;line-height:1.6;color:#F0EDE8;opacity:0.5;">Weekly summaries are sent every Sunday. They can&#39;t be turned off — we think reflection is worth it.</p>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#F0EDE8;opacity:0.5;">You turned on weekly summaries in Kiv. Turn them off any time in your <a href="${APP_URL}/app/settings" style="color:#C4956A;text-decoration:none;">settings</a>.</p>
             </td>
           </tr>
         </table>
@@ -212,6 +213,7 @@ export async function sendWeeklySummaryEmail(
     to,
     subject: `Your week in Kiv — ${data.rangeLabel}`,
     html: buildWeeklySummaryHtml(data),
+    headers: { "List-Unsubscribe": `<${APP_URL}/app/settings>` },
   });
   if (error) {
     throw new Error(`Resend error: ${error.message}`);

@@ -26,14 +26,14 @@ const syne = Syne({
 const AUTH_URL = resolveServiceOrigin(process.env.NEXT_PUBLIC_AUTH_URL, DEFAULT_AUTH_URL);
 
 export const metadata: Metadata = {
-  title: "Kiv — Check in with yourself",
+  title: { default: "Kiv — Check in with yourself", template: "%s · Kiv" },
   description:
     "A simple, private space to log how you're doing each day. Mood tracking and micro-journaling in under 2 minutes.",
   metadataBase: new URL("https://kiv.samkiel.tech"),
   keywords: ["journaling", "mood tracker", "daily check-in", "mental health", "self-awareness"],
-  authors: [{ name: "SAMKIEL Studio", url: "https://samkiel.tech" }],
+  authors: [{ name: "SAMKIEL Technologies Limited", url: "https://samkiel.tech" }],
   openGraph: {
-    title: "Kiv — Check in with yourself",
+    title: { default: "Kiv — Check in with yourself", template: "%s · Kiv" },
     description: "Your private space for daily reflection and mood tracking",
     images: ["/favicon.ico"],
   },
@@ -43,15 +43,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: "#0F0F0F",
+  themeColor: "#0F0E0D",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // Pinch-zoom stays enabled (kiv-d-11).
 };
 
 import { PWAInstall } from "@/components/PWAInstall";
-import { AlertProvider } from "@/lib/context/AlertContext";
 
 export default function RootLayout({
   children,
@@ -66,7 +64,6 @@ export default function RootLayout({
       >
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
           <AuthProvider baseUrl={AUTH_URL}>
-            <AlertProvider>
               <PWAInstall />
               {children}
               <Toaster
@@ -85,7 +82,6 @@ export default function RootLayout({
               />
               <Analytics />
               <SpeedInsights />
-            </AlertProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

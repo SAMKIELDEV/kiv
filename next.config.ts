@@ -23,6 +23,22 @@ const withPWA = withPWAInit({
   disable: process.env.NODE_ENV === "development",
   register: true,
   customWorkerSrc: "worker",
+  // Journal data must never sit in a cache past logout (kiv-f-18): API and
+  // signed-in pages are network-only, and heavy public files stay out of the
+  // precache (kiv-r-01).
+  publicExcludes: ["!assets/**/*", "!docs/**/*", "!icons/**/*"],
+  workboxOptions: {
+    runtimeCaching: [
+      {
+        urlPattern: /\/api\/.*/i,
+        handler: "NetworkOnly",
+      },
+      {
+        urlPattern: /\/app(?:\/.*)?$/i,
+        handler: "NetworkOnly",
+      },
+    ],
+  },
 });
 
 const nextConfig: NextConfig = {
@@ -40,16 +56,12 @@ const nextConfig: NextConfig = {
             value: "DENY",
           },
           {
-            key: "X-XSS-Protection",
-            value: "1; mode=block",
-          },
-          {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+            value: "camera=(), microphone=(), geolocation=()",
           },
         ],
       },

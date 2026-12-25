@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { subscriptions, users } from "@/lib/db/schema";
 import { requireAuth, isAuthError } from "@/lib/auth";
+import { checkMutatingRequest } from "@/lib/config/request-guard";
 import { eq, and, count } from "drizzle-orm";
 
 export async function POST(request: NextRequest) {
+  const guard = checkMutatingRequest(request.headers, { requireJson: true });
+  if (guard) return NextResponse.json({ error: guard }, { status: 403 });
   const auth = await requireAuth(request);
   if (isAuthError(auth)) return auth;
 
@@ -64,11 +67,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const guard = checkMutatingRequest(request.headers, { requireJson: true });
+  if (guard) return NextResponse.json({ error: guard }, { status: 403 });
   const auth = await requireAuth(request);
   if (isAuthError(auth)) return auth;
 
   try {
-    const { endpoint } = await request.json();
+    await request.json().catch(() => ({}));
 
     await db
       .delete(subscriptions)

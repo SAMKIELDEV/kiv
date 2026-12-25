@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { users, entries } from "@/lib/db/schema";
+import { users, entries, subscriptions } from "@/lib/db/schema";
 import { requireAuth, isAuthError } from "@/lib/auth";
+import { checkMutatingRequest } from "@/lib/config/request-guard";
 import { eq } from "drizzle-orm";
 
 // GET /api/me — get cached user info
@@ -36,12 +37,15 @@ export async function GET(request: NextRequest) {
 
 // DELETE /api/me — delete all user data from Kiv DB
 export async function DELETE(request: NextRequest) {
+  const guard = checkMutatingRequest(request.headers, {});
+  if (guard) return NextResponse.json({ error: guard }, { status: 403 });
   const auth = await requireAuth(request);
   if (isAuthError(auth)) return auth;
 
   try {
     await db.transaction(async (tx) => {
       await tx.delete(entries).where(eq(entries.userId, auth.userId));
+      await tx.delete(subscriptions).where(eq(subscriptions.userId, auth.userId));
       await tx.delete(users).where(eq(users.userId, auth.userId));
     });
 

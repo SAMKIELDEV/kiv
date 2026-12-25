@@ -29,8 +29,12 @@ export function formatTime(date: string | Date): string {
 }
 
 export function getTodayDateString(): string {
+  // The viewer's local calendar day, not UTC (kiv-d-13). The entries API
+  // validates the date the client sends; see lib/utils/local-date.ts.
   const now = new Date();
-  return now.toISOString().split("T")[0];
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${m}-${d}`;
 }
 
 export function cn(...classes: (string | undefined | null | false)[]): string {

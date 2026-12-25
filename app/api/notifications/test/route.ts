@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/auth";
+import { checkMutatingRequest } from "@/lib/config/request-guard";
 import { sendPushToUser } from "@/lib/notifications/push";
 
 export async function POST(request: NextRequest) {
+  const guard = checkMutatingRequest(request.headers, {});
+  if (guard) return NextResponse.json({ error: guard }, { status: 403 });
   const auth = await requireAuth(request);
   if (isAuthError(auth)) return auth;
 

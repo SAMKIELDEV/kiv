@@ -17,6 +17,7 @@ import { MongoClient } from "mongodb";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { entries, subscriptions, users } from "../lib/db/schema";
+import { parseMigrationArgs, MIGRATION_USAGE } from "./migrate/args";
 import {
   buildPlan,
   formatPlan,
@@ -27,9 +28,20 @@ import {
   type MongoUserDoc,
 } from "./migrate/plan";
 
-const args = new Set(process.argv.slice(2));
-const APPLY = args.has("--apply");
-const SKIP_CONFLICTS = args.has("--skip-conflicts");
+let parsedArgs;
+try {
+  parsedArgs = parseMigrationArgs(process.argv.slice(2));
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  console.error(MIGRATION_USAGE);
+  process.exit(1);
+}
+if (parsedArgs.help) {
+  console.log(MIGRATION_USAGE);
+  process.exit(0);
+}
+const APPLY = parsedArgs.apply;
+const SKIP_CONFLICTS = parsedArgs.skipConflicts;
 const BATCH_SIZE = 200;
 
 function fail(message: string): never {
@@ -49,7 +61,13 @@ async function main() {
   if (!mongoUri) fail("MONGODB_URI is required.");
   if (!databaseUrl) fail("DATABASE_URL is required.");
 
-  const pgHost = new URL(databaseUrl).hostname;
+  let pgHost: string;
+  try {
+    pgHost = new URL(databaseUrl).hostname;
+  } catch {
+    fail("DATABASE_URL is not a valid URL.");
+  }
+  if (!/^mongodb(\+srv)?:\/\//.test(mongoUri)) fail("MONGODB_URI must start with mongodb:// or mongodb+srv://.");
   console.log(`Mode: ${APPLY ? "APPLY (writes to Postgres)" : "dry run (writes nothing)"}`);
   console.log(`Postgres host: ${pgHost}`);
   if (APPLY && process.env.CONFIRM_DATABASE_HOST !== pgHost) {

@@ -41,7 +41,7 @@ export interface UserRow {
   email: string;
   reminderTime: string | null;
   reminderTimezone: string | null;
-  reminderChannels: { push?: boolean; email?: boolean } | null;
+  reminderChannels: { push?: boolean; email?: boolean; weekly?: boolean } | null;
   lastNotifiedDate: string | null;
   createdAt: Date;
 }
@@ -126,9 +126,10 @@ function toDate(value: unknown, fallback: Date): Date {
 function toChannels(value: unknown): UserRow["reminderChannels"] {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
-  const out: { push?: boolean; email?: boolean } = {};
+  const out: { push?: boolean; email?: boolean; weekly?: boolean } = {};
   if (typeof v.push === "boolean") out.push = v.push;
   if (typeof v.email === "boolean") out.email = v.email;
+  if (typeof v.weekly === "boolean") out.weekly = v.weekly;
   return Object.keys(out).length > 0 ? out : null;
 }
 
